@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import api from '../../api/api'
 import TextField from '../TextField'
 import { useStoreContext } from '../../contextApi/contextApi'
+import { getFullShortUrl } from '../../utils/url'
 
 const CreateNewShorten = ({ setOpen, refetch }) => {
   const { token } = useStoreContext()
@@ -26,16 +27,6 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
     mode: 'onTouched',
   })
 
-  // Format full shortened link using subdomain or origin
-  const getFullShortUrl = (shortSlug) => {
-    const subdomain =
-      // import.meta.env.VITE_REACT_SUBDOMAIN ||
-      import.meta.env.VITE_BACKEND_URL 
-    const baseUrl = subdomain.endsWith('/') ? subdomain.slice(0, -1) : subdomain
-    return `${baseUrl}/${shortSlug}`
-  }
-
-  // Auto-copy helper
   const copyToClipboard = async (url) => {
     try {
       await navigator.clipboard.writeText(url)
@@ -61,7 +52,6 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
     }
 
     try {
-      // api.js interceptor automatically attaches the correct Bearer token
       const { data: res } = await api.post('/api/urls/shorten', {
         originalUrl: formData.originalUrl.trim(),
       })
@@ -107,10 +97,8 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
 
   return (
     <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-edge-subtle bg-surface-card/95 p-4 shadow-2xl backdrop-blur-2xl sm:rounded-3xl sm:p-6 lg:p-7">
-      {/* Ambient background glow */}
       <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-accent-blue/20 blur-[70px] sm:h-48 sm:w-48 sm:blur-[80px]" />
 
-      {/* Close button */}
       <Tooltip title="Close" arrow>
         <button
           type="button"
@@ -123,7 +111,6 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
       </Tooltip>
 
       {!createdData ? (
-        /* STEP 1: Link Generation Form */
         <form onSubmit={handleSubmit(createShortUrlHandler)} className="space-y-3 sm:space-y-4">
           <div className="pr-6">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-accent-cyan sm:text-[11px]">
@@ -133,7 +120,7 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
               Create New Short URL
             </h1>
             <p className="mt-0.5 text-xs text-slate-400">
-              Enter a destination link to generate a vanity short URL.
+              AI screens for phishing, synthesizes a smart slug, and fetches previews asynchronously.
             </p>
           </div>
 
@@ -146,7 +133,7 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
               id="originalUrl"
               placeholder="https://example.com/very-long-target"
               type="url"
-              message="Valid URL is required"
+              message="Valid http:// or https:// URL is required"
               register={register}
               errors={errors}
             />
@@ -171,7 +158,7 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
                 <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ink border-t-transparent sm:h-4 sm:w-4" />
               ) : (
                 <>
-                  <span>Compress & Copy</span>
+                  <span>Compress &amp; Copy</span>
                   <FiZap size={13} />
                 </>
               )}
@@ -179,24 +166,22 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
           </div>
         </form>
       ) : (
-        /* STEP 2: Success & Generated Link Card */
         <div className="space-y-4 sm:space-y-5">
           <div className="pr-6">
             <div className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-400 sm:text-[11px]">
-              <FiCheck size={12} /> Link Generated & Copied!
+              <FiCheck size={12} /> Link Generated &amp; Copied!
             </div>
             <h1 className="mt-1.5 font-display text-lg font-bold text-white sm:text-xl">
               Short Link Ready
             </h1>
             <p className="mt-0.5 text-xs text-slate-400">
-              Your vanity link is active and logging telemetry.
+              Your vanity link is active and logging live telemetry.
             </p>
           </div>
 
           <hr className="border-edge-subtle/60" />
 
           <div className="space-y-2.5 pt-0.5 sm:space-y-3">
-            {/* Shortened URL Box */}
             <div>
               <span className="text-[9px] font-bold uppercase tracking-wider text-accent-cyan sm:text-[10px]">
                 Short URL (Copied)
@@ -229,7 +214,6 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
               </div>
             </div>
 
-            {/* Original Destination URL */}
             <div>
               <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 sm:text-[10px]">
                 Destination Target
@@ -241,7 +225,6 @@ const CreateNewShorten = ({ setOpen, refetch }) => {
             </div>
           </div>
 
-          {/* Bottom Actions */}
           <div className="flex items-center justify-between gap-2 pt-2 sm:gap-3 sm:pt-3">
             <button
               type="button"

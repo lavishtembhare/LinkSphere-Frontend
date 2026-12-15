@@ -12,7 +12,6 @@ import {
   FiTerminal,
   FiActivity,
   FiAlertTriangle,
-  FiLayers,
 } from 'react-icons/fi'
 import Logo from '../assets/logo.svg'
 import ThreeCanvas from './ThreeCanvas'
@@ -22,66 +21,66 @@ const featurePillars = [
     icon: FiCpu,
     badge: 'LLM Engine',
     title: 'AI Smart Slugs & Meta Extraction',
-    desc: 'Bypasses random character strings by prompting an LLM to generate concise, human-readable slugs directly from destination URLs. Background workers automatically scrape OpenGraph metadata via Jsoup with AI-written fallbacks.',
+    desc: 'Runs Groq slug synthesis in parallel with safety verification to create readable slugs from destination URLs, with async Jsoup OpenGraph scraping and SSRF-safe redirect checks.',
     highlights: [
-      'Context-aware vanity slug generation',
-      'Async Jsoup OpenGraph scraping & AI summaries',
-      'Groq-primary inference with automated fallback',
+      'Parallel context-aware vanity slug generation',
+      'SSRF-safe Jsoup metadata unfurling & AI summaries',
+      'Automatic 8-character random fallback on timeout',
     ],
   },
   {
     icon: FiShield,
     badge: 'Abuse & DDoS Shield',
-    title: 'Automated Burst Circuit Breakers',
-    desc: 'Protects destination endpoints against malicious abuse. Links that experience sudden anomalous bursts are automatically flipped to inactive with an AI-generated attack analysis, while heuristic bot clicks are filtered from total counts.',
+    title: 'Redis Rate-Limits & Burst Circuit Breakers',
+    desc: 'Atomic Redis Lua counters detect per-IP spikes and 30-second traffic floods, automatically disabling compromised links while Groq analyzes IP and User-Agent diversity.',
     highlights: [
-      'Burst attack detection & automatic link suspension',
-      'AI-analyzed traffic anomaly explanation',
-      'Pre-creation malicious & phishing screening',
+      'Fail-closed pre-creation phishing screening',
+      'Auto-disable at 20+ clicks/30s with AI verdict',
+      'Heuristic bot filtering excluded from clean counts',
     ],
   },
   {
     icon: FiBarChart2,
-    badge: 'Click Intelligence',
-    title: 'Natural Language Telemetry',
-    desc: 'Analyzes per-link and account-wide traffic metrics within customizable time windows. Features an LLM trend interpreter that converts complex click arrays into concise plain-English performance summaries.',
+    badge: 'Live Telemetry',
+    title: 'Kafka SSE Stream & AI Summaries',
+    desc: 'Every redirect publishes an async event to Kafka and fans out over Server-Sent Events directly to your Command Center, alongside plain-English Groq traffic summaries.',
     highlights: [
-      'Date-bounded daily click event aggregation',
+      'Real-time Kafka → SSE click feed (/api/urls/live)',
       'Plain-English AI click trend summaries',
-      'Rolling interactive velocity graphs',
+      'Date-bounded velocity charts per link & account',
     ],
   },
   {
     icon: FiSearch,
     badge: 'Semantic Discovery',
     title: 'Natural-Language Link Search',
-    desc: 'Search your link library using conversational prompts like "my links about operating systems" instead of memorizing exact URLs. The LLM evaluates your entire inventory in real time without vector DB overhead.',
+    desc: 'Search your link library using conversational prompts like "my links about operating systems" instead of memorizing exact URLs, toggled seamlessly alongside instant local filtering.',
     highlights: [
       'Prompt-based semantic link discovery',
-      'Dual mode: Exact match or AI semantic search',
-      'Zero-latency query hydration via TanStack Query',
+      'Dual mode: Exact keyword or AI semantic search',
+      'Cached query hydration via TanStack Query',
     ],
   },
   {
     icon: FiKey,
     badge: 'Zero-Trust Identity',
-    title: 'Cryptographic Auth & OTP Recovery',
-    desc: 'Built on stateless Spring Security with BCrypt hashing, short-lived 24-hour access tokens, and 30-day refresh token rotation. Every profile operation is guarded by time-sensitive email verification codes.',
+    title: 'Short-Lived JWTs, Blacklist & Email OTP',
+    desc: 'Built on stateless Spring Security with BCrypt hashing, 15-minute access tokens, 30-day refresh tokens backed by a SHA-256 logout blacklist, and attempt-limited email OTPs.',
     highlights: [
-      'Immediate access token revocation on refresh/logout',
-      'Enumeration-proof OTP forgot password flow',
-      'Cascade account deletion with password + OTP validation',
+      '15-minute JWTs with server-verified session revocation',
+      'SHA-256 refresh token blacklist on logout',
+      'Attempt-limited OTP for signup & password reset',
     ],
   },
   {
     icon: FiZap,
     badge: 'Core Performance',
-    title: 'Sub-50ms Subdomain Redirects',
-    desc: 'Engineered for near-instant 302 Found hops through an isolated redirect controller. Suspicious or disabled links automatically re-route visitors to a specialized security shield page without crashing downstream applications.',
+    title: 'Redis-Cached 302 Redirects',
+    desc: 'Short URL lookups hit Redis first (with automatic 30-second PostgreSQL fallback if cache is unreachable) for sub-50ms redirects while click logging runs asynchronously.',
     highlights: [
-      'Subdomain-isolated 302 redirect controller',
-      'Manual link kill-switch toggle (active/disabled)',
-      'Multi-stage Dockerized deployment with health checks',
+      'Redis cache-aside routing with automatic DB fallback',
+      'Instant cache eviction on toggle, delete, or burst',
+      'Dedicated Security Shield redirect for disabled links',
     ],
   },
 ]
@@ -89,48 +88,45 @@ const featurePillars = [
 const comparisonData = [
   {
     feature: 'Vanity Slug Creation',
-    linksphere: 'Context-Aware AI Slug Generation',
+    linksphere: 'Parallel Groq AI Slug Generation',
     legacy: 'Random Alphanumeric Strings',
   },
   {
+    feature: 'Redirect Latency & Caching',
+    linksphere: 'Redis Cache-Aside + Automatic DB Fallback',
+    legacy: 'Direct Database Lookup Per Click',
+  },
+  {
+    feature: 'Real-Time Analytics',
+    linksphere: 'Kafka Event Stream → Live SSE Feed + AI Summary',
+    legacy: 'Manual Page Refresh Only',
+  },
+  {
     feature: 'DDoS & Burst Mitigation',
-    linksphere: 'Auto-Kill Circuit Breaker + AI Diagnostic',
-    legacy: 'Unchecked or Hard Rate-Limits',
+    linksphere: 'Redis Lua Burst Breaker + AI Threat Verdict',
+    legacy: 'Unchecked or Static Rate-Limits',
   },
   {
     feature: 'Phishing Screening',
-    linksphere: 'Pre-flight LLM Scan (Fails Open)',
+    linksphere: 'Pre-flight Fail-Closed AI Safety Scan',
     legacy: 'Reactive / Manual Blacklist',
   },
   {
-    feature: 'Link Discovery',
-    linksphere: 'Natural-Language Semantic Prompt Search',
-    legacy: 'Exact Keyword Matching Only',
-  },
-  {
-    feature: 'Click Telemetry',
-    linksphere: 'Daily Grouping + AI Plain-English Summary',
-    legacy: 'Raw Counter Increments Only',
-  },
-  {
     feature: 'Session Security',
-    linksphere: 'Zero-Enumeration OTP & Immediate JWT Revocation',
-    legacy: 'Standard Session Cookies',
+    linksphere: '15m JWT + SHA-256 Logout Blacklist + Email OTP',
+    legacy: 'Long-Lived Unrevoked Tokens',
   },
 ]
 
 const FeaturesPage = () => {
   return (
     <div className="relative overflow-hidden bg-ink bg-grid-pattern text-slate-100">
-      {/* Interactive Three.js Constellation Background */}
       <ThreeCanvas className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-45" />
 
-      {/* Atmospheric Ambient Glows */}
       <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-accent-blue/15 blur-[140px]" />
       <div className="pointer-events-none absolute top-[900px] -left-32 h-[450px] w-[450px] rounded-full bg-accent-cyan/10 blur-[130px]" />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-        {/* Header Hero */}
         <div className="mx-auto max-w-3xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-accent-blue/30 bg-accent-blue/10 px-3.5 py-1 text-xs font-semibold text-accent-cyan shadow-glow-blue backdrop-blur-md">
             <FiCpu className="animate-pulse" size={13} />
@@ -150,11 +146,10 @@ const FeaturesPage = () => {
           </h1>
 
           <p className="mt-4 text-xs leading-relaxed text-slate-300 sm:text-sm lg:text-base">
-            From multi-provider LLM pipelines and automated burst defenses to zero-enumeration cryptographic session controls, explore the full architecture powering LinkSphere.
+            From Redis-cached redirects and Kafka-backed live click streams to fail-closed AI safety scanning and OTP-verified accounts, explore the full architecture powering LinkSphere.
           </p>
         </div>
 
-        {/* Features Grid */}
         <div className="mt-12 grid gap-4 sm:grid-cols-2 sm:gap-6 lg:mt-16 lg:grid-cols-3">
           {featurePillars.map((pillar) => {
             const Icon = pillar.icon
@@ -199,7 +194,6 @@ const FeaturesPage = () => {
           })}
         </div>
 
-        {/* Benchmarking Comparison */}
         <div className="mt-16 sm:mt-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="font-mono text-xs font-semibold uppercase tracking-widest text-accent-cyan">
@@ -209,7 +203,7 @@ const FeaturesPage = () => {
               Why engineers choose LinkSphere
             </h2>
             <p className="mt-2 text-xs text-slate-400 sm:text-sm">
-              See how intelligent URL infrastructure compares against traditional shortener stacks.
+              See how event-driven, AI-screened URL infrastructure compares against traditional shorteners.
             </p>
           </div>
 
@@ -239,15 +233,14 @@ const FeaturesPage = () => {
           </div>
         </div>
 
-        {/* Interactive Diagnostic Banner */}
         <div className="mt-16 grid gap-4 rounded-2xl border border-edge-subtle bg-ink-950/70 p-5 backdrop-blur-xl sm:grid-cols-3 sm:gap-6 sm:p-7">
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-accent-cyan">
               <FiActivity size={13} />
-              <span>Multi-Provider AI Fallback</span>
+              <span>Resilient Cache &amp; Stream</span>
             </div>
             <p className="text-xs text-slate-400">
-              Primary Groq execution with automated recovery to ensure high-availability URL ingestion without single provider lock-in.
+              Redis cache-aside lookups fall back automatically to PostgreSQL for 30s on outage, while Kafka click publishing stays non-blocking.
             </p>
           </div>
 
@@ -257,7 +250,7 @@ const FeaturesPage = () => {
               <span>DDoS Mitigation Circuit</span>
             </div>
             <p className="text-xs text-slate-400">
-              Auto-disables links exceeding 20 clicks in 30 seconds with automatic agent diversity analysis and human-only manual toggles.
+              Auto-disables links exceeding 20 clicks in 30 seconds with AI IP/User-Agent diversity classification and instant Redis eviction.
             </p>
           </div>
 
@@ -267,12 +260,11 @@ const FeaturesPage = () => {
               <span>Stateless Session Control</span>
             </div>
             <p className="text-xs text-slate-400">
-              Server-tracked active access tokens invalidate previous sessions immediately upon refresh, password reset, or username update.
+              15-minute access tokens, server-checked active sessions, and SHA-256 refresh token blacklisting revoke compromised sessions immediately.
             </p>
           </div>
         </div>
 
-        {/* Bottom CTA Banner */}
         <div className="relative mt-16 overflow-hidden rounded-3xl border border-accent-blue/30 bg-gradient-to-b from-surface-card to-ink-900 p-6 shadow-2xl backdrop-blur-xl sm:mt-24 sm:p-10 lg:p-12">
           <img
             src={Logo}
@@ -285,7 +277,7 @@ const FeaturesPage = () => {
                 Ready to deploy AI-screened short links?
               </h3>
               <p className="text-xs text-slate-300 sm:text-sm">
-                Register in seconds with email verification and start routing links through LinkSphere today.
+                Register in seconds with 6-digit email OTP verification and start monitoring live clicks immediately.
               </p>
             </div>
 

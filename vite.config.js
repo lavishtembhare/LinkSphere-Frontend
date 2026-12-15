@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_BACKEND_URL || 'http://localhost:8080',
           changeOrigin: true,
           secure: false,
+          timeout: 0,
+          proxyTimeout: 0,
         },
       },
     },

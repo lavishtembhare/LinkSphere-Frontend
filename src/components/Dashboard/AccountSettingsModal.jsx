@@ -18,8 +18,10 @@ import toast from 'react-hot-toast'
 import api from '../../api/api'
 import { useStoreContext } from '../../contextApi/contextApi'
 
+const USERNAME_REGEX = /^[A-Za-z0-9_.-]{3,30}$/
+
 const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
-  const [activeTab, setActiveTab] = useState('username') // 'username' | 'email' | 'delete'
+  const [activeTab, setActiveTab] = useState('username')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
@@ -27,14 +29,9 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
   const queryClient = useQueryClient()
   const { setAuthTokens, clearAuth } = useStoreContext()
 
-  // 1. Username form state
   const [newUsername, setNewUsername] = useState('')
-
-  // 2. Email form state (EmailChangeRequest: { newEmail, password })
   const [newEmail, setNewEmail] = useState('')
   const [emailPassword, setEmailPassword] = useState('')
-
-  // 3. Delete account form state (DeleteAccountRequest: { password })
   const [deletePassword, setDeletePassword] = useState('')
 
   const handleClose = () => {
@@ -47,15 +44,18 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
     setOpen(false)
   }
 
-  // 1. PATCH /api/users/username -> { "newUsername": "..." }
   const handleUpdateUsername = async (e) => {
     e.preventDefault()
-    if (!newUsername.trim()) return
+    const trimmed = newUsername.trim()
+    if (!USERNAME_REGEX.test(trimmed)) {
+      toast.error('Username must be 3-30 letters, digits, dots, dashes, or underscores.')
+      return
+    }
 
     setLoading(true)
     try {
       const { data } = await api.patch('/api/users/username', {
-        newUsername: newUsername.trim(),
+        newUsername: trimmed,
       })
 
       if (data?.token) {
@@ -65,6 +65,7 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
         })
       }
 
+      queryClient.invalidateQueries({ queryKey: ['my-urls'] })
       toast.success('Username updated successfully!')
       handleClose()
     } catch (error) {
@@ -74,7 +75,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
     }
   }
 
-  // 2. PATCH /api/users/email -> { "newEmail": "...", "password": "..." }
   const handleUpdateEmail = async (e) => {
     e.preventDefault()
     if (!newEmail.trim() || !emailPassword) return
@@ -94,7 +94,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
     }
   }
 
-  // 3. POST /api/users/delete-account -> { "password": "..." }
   const handleDeleteAccount = async (e) => {
     e.preventDefault()
     if (!deletePassword) return
@@ -136,7 +135,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
         <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-edge-subtle bg-surface-card/95 p-5 shadow-2xl backdrop-blur-2xl sm:rounded-3xl sm:p-7">
           <div className="pointer-events-none absolute -right-20 -top-20 h-44 w-44 rounded-full bg-accent-blue/20 blur-[80px]" />
 
-          {/* Close Button */}
           <Tooltip title="Close" arrow>
             <button
               type="button"
@@ -148,7 +146,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
             </button>
           </Tooltip>
 
-          {/* Modal Header */}
           <div className="mb-4 pr-6">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-accent-cyan">
               Security &amp; Profile
@@ -162,7 +159,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
             </p>
           </div>
 
-          {/* Tabs */}
           <div className="mb-5 flex rounded-xl border border-edge-subtle bg-ink-950/80 p-1 text-xs">
             <button
               type="button"
@@ -202,7 +198,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
             </button>
           </div>
 
-          {/* TAB 1: USERNAME UPDATE */}
           {activeTab === 'username' && (
             <form onSubmit={handleUpdateUsername} className="space-y-4">
               <div>
@@ -214,9 +209,13 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
                   <input
                     type="text"
                     required
+                    minLength={3}
+                    maxLength={30}
+                    pattern="[A-Za-z0-9_.-]{3,30}"
+                    title="3-30 letters, digits, dots, dashes, or underscores"
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
-                    placeholder="Enter new username"
+                    placeholder="Enter new username (3-30 chars)"
                     className="w-full rounded-xl border border-edge-subtle bg-ink-950 py-2.5 pl-9 pr-3 text-xs text-slate-200 placeholder-slate-500 focus:border-accent-blue focus:outline-none"
                   />
                 </div>
@@ -242,7 +241,6 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
             </form>
           )}
 
-          {/* TAB 2: EMAIL UPDATE */}
           {activeTab === 'email' && (
             <form onSubmit={handleUpdateEmail} className="space-y-3.5">
               <div>
@@ -306,13 +304,12 @@ const AccountSettingsModal = ({ open, setOpen, currentUsername }) => {
             </form>
           )}
 
-          {/* TAB 3: DELETE ACCOUNT */}
           {activeTab === 'delete' && (
             <div className="space-y-4">
               <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
                 <FiAlertTriangle className="mt-0.5 shrink-0 text-red-400" size={15} />
                 <p className="leading-relaxed">
-                  Permanently deletes your user account, URLs, click telemetry events, and active sessions. This action cannot be reversed.
+                  Permanently deletes your user account, URLs, click telemetry events, Redis cache entries, and active sessions. This action cannot be reversed.
                 </p>
               </div>
 

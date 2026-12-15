@@ -1,3 +1,4 @@
+// src/components/Dashboard/DashboardLayout.jsx
 import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,9 +11,12 @@ import {
   FiLayers,
   FiTrendingUp,
   FiSettings,
+  FiRadio,
+  FiAlertTriangle,
 } from 'react-icons/fi'
 import { useStoreContext } from '../../contextApi/contextApi'
 import { useTotalClicks, useMyUrls, useTotalClicksSummary } from '../../hooks/useQuery'
+import { useLiveClicks } from '../../hooks/useLiveClicks'
 import Graph from './Graph'
 import ShortenPopUp from './ShortenPopUp'
 import ShortenUrlList from './ShortenUrlList'
@@ -33,6 +37,8 @@ const DashboardLayout = () => {
       navigate('/login')
     }
   }, [token, navigate])
+
+  const { status: liveStatus, recentEvents } = useLiveClicks(token, Boolean(token))
 
   const username = useMemo(() => {
     if (!token) return 'User'
@@ -85,13 +91,16 @@ const DashboardLayout = () => {
 
   const {
     data: aiClickSummary = '',
-    isLoading: isSummaryLoading,
     refetch: refetchSummary,
   } = useTotalClicksSummary(startDateStr, endDateStr, Boolean(token))
 
   const calculatedTotalClicks = useMemo(() => {
     return totalClicksData.reduce((acc, curr) => acc + curr.clickCount, 0)
   }, [totalClicksData])
+
+  const activeLinksCount = useMemo(() => {
+    return myUrlsData.filter((u) => u.active).length
+  }, [myUrlsData])
 
   const handleRefetch = async () => {
     await Promise.all([
@@ -110,22 +119,47 @@ const DashboardLayout = () => {
 
   return (
     <div className="relative min-h-[calc(100vh-64px)] bg-ink bg-grid-pattern px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[350px] w-[500px] rounded-full bg-accent-blue/10 blur-[120px] sm:h-[450px] sm:w-[650px] sm:blur-[140px]" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-[350px] w-[500px] -translate-x-1/2 rounded-full bg-accent-blue/10 blur-[120px] sm:h-[450px] sm:w-[650px] sm:blur-[140px]" />
 
       <div className="mx-auto max-w-7xl space-y-6 sm:space-y-8">
         {/* Header & Metric Cards */}
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-accent-cyan sm:text-xs">
-              Command Center
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-accent-cyan sm:text-xs">
+                Command Center
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                  liveStatus === 'connected'
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                    : liveStatus === 'connecting'
+                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                    : 'border-edge-subtle bg-ink-950 text-slate-400'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    liveStatus === 'connected'
+                      ? 'animate-ping bg-emerald-400'
+                      : liveStatus === 'connecting'
+                      ? 'animate-pulse bg-amber-400'
+                      : 'bg-slate-500'
+                  }`}
+                />
+                {liveStatus === 'connected'
+                  ? 'Live Stream'
+                  : liveStatus === 'connecting'
+                  ? 'Connecting...'
+                  : 'Offline'}
+              </span>
+            </div>
             <h1 className="mt-0.5 font-display text-xl font-bold text-white sm:text-2xl lg:text-3xl">
               Welcome back, <span className="capitalize text-accent-cyan">{username}</span>
             </h1>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-            {/* Create Short Link Button */}
             <button
               type="button"
               onClick={() => setShortenPopUp(true)}
@@ -135,7 +169,6 @@ const DashboardLayout = () => {
               <span>Create Short Link</span>
             </button>
 
-            {/* Account Settings Button */}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -145,7 +178,6 @@ const DashboardLayout = () => {
               <span>Settings</span>
             </button>
 
-            {/* Total Clicks Card */}
             <div className="flex items-center gap-2.5 rounded-xl border border-edge-subtle bg-surface-card px-3 py-2 shadow-md sm:rounded-2xl sm:px-4 sm:py-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-blue/15 text-accent-cyan sm:h-9 sm:w-9 sm:rounded-xl">
                 <FiMousePointer size={15} className="sm:text-[18px]" />
@@ -160,7 +192,6 @@ const DashboardLayout = () => {
               </div>
             </div>
 
-            {/* Active Links Card */}
             <div className="flex items-center gap-2.5 rounded-xl border border-edge-subtle bg-surface-card px-3 py-2 shadow-md sm:rounded-2xl sm:px-4 sm:py-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-blue/15 text-accent-cyan sm:h-9 sm:w-9 sm:rounded-xl">
                 <FiLayers size={15} className="sm:text-[18px]" />
@@ -170,12 +201,41 @@ const DashboardLayout = () => {
                   Active Links
                 </p>
                 <p className="font-mono text-base font-bold text-white sm:text-lg">
-                  {isUrlsLoading ? '...' : myUrlsData.length}
+                  {isUrlsLoading ? '...' : `${activeLinksCount}/${myUrlsData.length}`}
                 </p>
               </div>
             </div>
           </div>
         </div>
+
+        {/* Live Real-Time Click Feed (Kafka -> SSE) */}
+        {recentEvents.length > 0 && (
+          <div className="rounded-2xl border border-emerald-500/25 bg-surface-card/85 p-3.5 shadow-lg backdrop-blur-xl sm:p-4">
+            <div className="mb-2 flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-emerald-400">
+              <FiRadio size={12} className="animate-pulse" />
+              <span>Live Click Feed</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {recentEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                    ev.suspicious
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                      : 'border-edge-subtle bg-ink-950/80 text-slate-200'
+                  }`}
+                >
+                  {ev.suspicious && <FiAlertTriangle size={11} className="text-amber-400" />}
+                  <span className="font-bold text-accent-cyan">/{ev.shortUrl}</span>
+                  <span className="text-slate-400">#{ev.totalClicks}</span>
+                  <span className="text-[10px] text-slate-500">
+                    {ev.clickedAt ? new Date(ev.clickedAt).toLocaleTimeString() : 'just now'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* AI Plain-English Click Intelligence Summary Banner */}
         {aiClickSummary && (
@@ -241,10 +301,7 @@ const DashboardLayout = () => {
         </div>
 
         {/* Telemetry Chart */}
-        <Graph
-          graphData={totalClicksData}
-          isLoading={isClicksLoading || isClicksFetching}
-        />
+        <Graph graphData={totalClicksData} isLoading={isClicksLoading || isClicksFetching} />
 
         {/* Action Trigger Card */}
         <div className="relative overflow-hidden rounded-2xl border border-edge-subtle bg-surface-card/85 p-4 shadow-xl backdrop-blur-xl sm:rounded-3xl sm:p-6 lg:p-7">
@@ -273,14 +330,7 @@ const DashboardLayout = () => {
         <ShortenUrlList data={myUrlsData} isLoading={isUrlsLoading} />
       </div>
 
-      {/* Shorten Link Modal Popup */}
-      <ShortenPopUp
-        open={shortenPopUp}
-        setOpen={setShortenPopUp}
-        refetch={handleRefetch}
-      />
-
-      {/* Account Settings & Security Modal */}
+      <ShortenPopUp open={shortenPopUp} setOpen={setShortenPopUp} refetch={handleRefetch} />
       <AccountSettingsModal
         open={settingsOpen}
         setOpen={setSettingsOpen}

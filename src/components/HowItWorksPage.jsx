@@ -9,7 +9,6 @@ import {
   FiCheck,
   FiTerminal,
   FiRepeat,
-  FiActivity,
 } from 'react-icons/fi'
 import Logo from '../assets/logo.svg'
 import ThreeCanvas from './ThreeCanvas'
@@ -17,73 +16,85 @@ import ThreeCanvas from './ThreeCanvas'
 const workflowSteps = [
   {
     step: '01',
-    badge: 'Step 1 • Ingestion',
-    title: 'URL Ingestion & Validation',
+    badge: 'Step 1 • Ingestion & Screening',
+    title: 'URL Ingestion & Fail-Closed Safety Scan',
     icon: FiLink,
-    desc: 'The client sends a payload containing the destination target. Client-side validation checks URL format while stateless JWT headers verify user ownership and screening shields.',
+    desc: 'The client submits a target URL with a short-lived Bearer JWT. LinkSphere validates the URL scheme and runs a fail-closed Groq phishing/scam scan in parallel with smart slug generation.',
     codeSnippet: `POST /api/urls/shorten
-Host: api.linksphere.io
 Authorization: Bearer eyJhbGciOiJIUzM4NC...
 Content-Type: application/json
 
 {
   "originalUrl": "https://github.com/torvalds/linux"
 }`,
-    highlights: ['Sanitizes destination target', 'JWT session verification', 'Validates vanity slug availability'],
+    highlights: [
+      'Enforces http:// or https:// URL validation',
+      'Fail-closed AI phishing & scam screening',
+      'Server-verified 15-minute JWT authentication',
+    ],
   },
   {
     step: '02',
-    badge: 'Step 2 • Processing',
-    title: 'Base62 Slug Encoding',
+    badge: 'Step 2 • AI Synthesis & Metadata',
+    title: 'Smart Slug Synthesis & Async Preview',
     icon: FiCpu,
-    desc: 'The Spring Boot core processes the URL, generating a collision-resistant 6-8 character Base62 alphanumeric hash stored with relational metadata in the database.',
-    codeSnippet: `// Spring Boot Base62 Shortening Logic
-String slug = Base62.encode(urlEntity.getId());
-urlEntity.setShortUrl(slug);
-urlEntity.setCreatedDate(LocalDateTime.now());
-urlRepository.save(urlEntity);`,
-    highlights: ['Collision-proof unique key generation', 'Atomic database persistence', 'Instant cache warming'],
+    desc: 'Groq generates a clean 2–4 word hyphenated slug (with an 8-character SecureRandom fallback on collision or timeout), saves to PostgreSQL, and triggers async SSRF-safe Jsoup metadata extraction.',
+    codeSnippet: `// Parallel slug generation + async preview worker
+String shortUrl = resolveShortUrl(cleanSlug(awaitSlug(slugFuture)));
+UrlMapping saved = urlMappingRepository.save(urlMapping);
+evictFromCache(shortUrl);
+linkPreviewService.generateAndSavePreview(saved.getId());`,
+    highlights: [
+      'Collision-checked AI slugs with reserved-word protection',
+      'Async OpenGraph title/description scraping via Jsoup',
+      'Instant Redis cache invalidation on creation',
+    ],
   },
   {
     step: '03',
     badge: 'Step 3 • Edge Routing',
-    title: 'Sub-50ms Subdomain Resolution',
+    title: 'Redis-Cached 302 Redirection',
     icon: FiGlobe,
-    desc: 'When a visitor hits the short URL on the dedicated routing subdomain (e.g. url.linksphere.io/slug), the edge server performs an instant 302 redirect to the destination target.',
+    desc: 'When a visitor hits /{shortUrl}, LinkSphere serves the destination from Redis (10-minute TTL) for near-instant 302 redirection, falling back seamlessly to PostgreSQL if cache is unreachable.',
     codeSnippet: `HTTP/1.1 302 Found
 Location: https://github.com/torvalds/linux
-X-Redirect-Latency: 18ms
-Cache-Control: no-cache, no-store`,
-    highlights: ['Subdomain traffic isolation', 'Zero cold-start lookups', 'Encrypted TLS handshakes'],
+# Disabled links redirect safely to:
+# {frontendUrl}/error?code=403&title=Security+Shield+Triggered`,
+    highlights: [
+      'Redis cache-aside lookup with 30s DB fallback',
+      'Automated 403 Security Shield redirect on disabled links',
+      'Non-blocking async click recording after response',
+    ],
   },
   {
     step: '04',
-    badge: 'Step 4 • Telemetry',
-    title: 'Asynchronous Telemetry Ingestion',
+    badge: 'Step 4 • Live Telemetry',
+    title: 'Bot Shield, Kafka Events & Live SSE Stream',
     icon: FiBarChart2,
-    desc: 'Each redirect logs an asynchronous telemetry event (timestamp, IP hash, bot score) without impacting redirect speed. Data surfaces live on your interactive Chart.js dashboard.',
-    codeSnippet: `GET /api/urls/analytics/k9X2bQ
-{
-  "shortUrl": "k9X2bQ",
-  "clickCount": 1420,
-  "events": [{ "timestamp": "2026-08-23T18:28:00Z" }]
-}`,
-    highlights: ['Non-blocking event recording', 'Real-time TanStack Query hydration', 'Rolling velocity graphs'],
+    desc: 'An async worker checks Redis Lua rate-limits and burst thresholds (20 clicks/30s), persists the ClickEvent, and publishes to Kafka so connected dashboards update instantaneously over SSE.',
+    codeSnippet: `GET /api/urls/live  (Accept: text/event-stream)
+event: click
+data: {"shortUrl":"linux-kernel-repo","suspicious":false,"totalClicks":42}`,
+    highlights: [
+      'Redis Lua per-IP rate limits & DDoS burst auto-disable',
+      'Kafka → SSE live click feed with 25s heartbeats',
+      'Groq plain-English traffic summaries in dashboard',
+    ],
   },
 ]
 
 const faqs = [
   {
-    q: 'How does LinkSphere achieve sub-50ms redirects?',
-    a: 'By separating the user management dashboard from the dedicated redirect gateway, lookup overhead is stripped down to raw in-memory index resolution.',
+    q: 'How does LinkSphere keep redirects fast while running analytics?',
+    a: 'Active short codes are served from Redis cache and return a 302 immediately, while click logging, bot scoring, and Kafka publishing execute on a dedicated async thread pool.',
   },
   {
-    q: 'Are shortened links permanent?',
-    a: 'Yes. Unless deleted by the account creator, all generated short slugs remain active indefinitely with full historical click logs preserved.',
+    q: 'What happens if a link gets hit by a sudden traffic flood?',
+    a: 'If a link exceeds 20 clicks in 30 seconds, LinkSphere flips it to inactive, evicts Redis immediately, and triggers Groq AI to classify whether it looks like a scripted attack or legitimate spike.',
   },
   {
-    q: 'How does the telemetry chart update in real time?',
-    a: 'The frontend leverages TanStack Query v5 with targeted cache invalidation, re-fetching timeline arrays instantly whenever new links or time filters change.',
+    q: 'How does the dashboard update click counts without refreshing?',
+    a: 'DashboardLayout opens an authenticated Server-Sent Events stream to /api/urls/live backed by Kafka, updating both the live ticker and TanStack Query caches in real time.',
   },
 ]
 
@@ -96,11 +107,10 @@ const HowItWorksPage = () => {
       <div className="pointer-events-none absolute top-[800px] -left-32 h-[450px] w-[450px] rounded-full bg-accent-cyan/10 blur-[130px]" />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-        {/* Header Hero */}
         <div className="mx-auto max-w-3xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-accent-blue/30 bg-accent-blue/10 px-3 py-1 text-xs font-semibold text-accent-cyan backdrop-blur-md">
             <FiRepeat className="animate-spin text-accent-cyan [animation-duration:8s]" size={13} />
-            Architecture & Pipeline
+            Architecture &amp; Pipeline
           </div>
 
           <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -112,11 +122,10 @@ const HowItWorksPage = () => {
           </h1>
 
           <p className="mt-4 text-xs leading-relaxed text-slate-300 sm:text-sm lg:text-base">
-            From client input to edge redirection and telemetry logging — here is the end-to-end data lifecycle of every shortened URL.
+            From client input to Redis-cached redirection and Kafka SSE telemetry — here is the end-to-end data lifecycle of every shortened URL.
           </p>
         </div>
 
-        {/* Pipeline Steps */}
         <div className="mt-12 space-y-6 sm:mt-16 sm:space-y-8 lg:space-y-10">
           {workflowSteps.map((item, index) => {
             const isEven = index % 2 === 1
@@ -128,7 +137,6 @@ const HowItWorksPage = () => {
                   isEven ? 'lg:flex-row-reverse' : ''
                 }`}
               >
-                {/* Description */}
                 <div className="flex flex-1 flex-col justify-between space-y-4">
                   <div>
                     <div className="flex items-center gap-2.5">
@@ -159,7 +167,6 @@ const HowItWorksPage = () => {
                   </ul>
                 </div>
 
-                {/* Code Terminal Box */}
                 <div className="flex-1 overflow-hidden rounded-xl border border-edge-subtle bg-ink-950 p-3.5 shadow-2xl sm:p-4">
                   <div className="mb-2.5 flex items-center justify-between border-b border-edge-subtle pb-2 font-mono text-xs text-slate-400">
                     <div className="flex items-center gap-1.5">
@@ -179,7 +186,6 @@ const HowItWorksPage = () => {
           })}
         </div>
 
-        {/* FAQ Section */}
         <div className="mt-16 sm:mt-24">
           <div className="mx-auto max-w-2xl text-center">
             <span className="font-mono text-xs font-semibold uppercase tracking-widest text-accent-cyan">
@@ -207,7 +213,6 @@ const HowItWorksPage = () => {
           </div>
         </div>
 
-        {/* Bottom CTA */}
         <div className="relative mt-16 overflow-hidden rounded-3xl border border-accent-blue/30 bg-gradient-to-b from-surface-card to-ink-900 p-6 shadow-2xl backdrop-blur-xl sm:mt-24 sm:p-10 lg:p-12">
           <img
             src={Logo}

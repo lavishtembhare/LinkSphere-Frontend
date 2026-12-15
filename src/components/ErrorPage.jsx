@@ -1,10 +1,6 @@
 import React from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import {
-  FiShieldOff,
-  FiAlertTriangle,
-  FiHome,
-} from 'react-icons/fi'
+import { FiShieldOff, FiAlertTriangle, FiHome } from 'react-icons/fi'
 
 const ErrorPage = ({
   code = '404',
@@ -14,11 +10,9 @@ const ErrorPage = ({
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
-  // Read from query params (from Spring Boot 302 redirect) or React Router state
   const errorCode = searchParams.get('code') || location.state?.code || code
   const errorTitle = searchParams.get('title') || location.state?.title || title
-  const rawMessage = searchParams.get('message') || location.state?.message || message
-  const errorMessage = decodeURIComponent(rawMessage)
+  const errorMessage = searchParams.get('message') || location.state?.message || message
 
   const isSecurityBlock =
     errorCode === '403' ||
@@ -27,9 +21,8 @@ const ErrorPage = ({
 
   return (
     <div className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-ink bg-grid-pattern px-4 py-8 sm:px-6 lg:px-8">
-      {/* Background Ambient Glow */}
       <div
-        className={`pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-[350px] w-[500px] rounded-full blur-[130px] sm:h-[450px] sm:w-[700px] ${
+        className={`pointer-events-none absolute -top-32 left-1/2 h-[350px] w-[500px] -translate-x-1/2 rounded-full blur-[130px] sm:h-[450px] sm:w-[700px] ${
           isSecurityBlock ? 'bg-amber-500/15' : 'bg-accent-blue/15'
         }`}
       />
@@ -70,7 +63,7 @@ const ErrorPage = ({
                 : 'border border-edge-subtle bg-ink-950/70 text-slate-300'
             }`}
           >
-            <p className="leading-relaxed font-medium">{errorMessage}</p>
+            <p className="font-medium leading-relaxed">{errorMessage}</p>
           </div>
 
           {isSecurityBlock && (

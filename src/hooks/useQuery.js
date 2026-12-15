@@ -1,7 +1,7 @@
+// src/hooks/useQuery.js
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../api/api'
 
-// 1. Daily Click Telemetry
 export const useTotalClicks = (startDate, endDate, enabled = true) => {
   return useQuery({
     queryKey: ['url-totalClicks', startDate, endDate],
@@ -16,7 +16,7 @@ export const useTotalClicks = (startDate, endDate, enabled = true) => {
             date,
             clickCount: Number(clickCount),
           }))
-          .sort((a, b) => new Date(a.date) - new Date(b.date))
+          .sort((a, b) => a.date.localeCompare(b.date))
       }
 
       return Array.isArray(res.data) ? res.data : []
@@ -26,21 +26,14 @@ export const useTotalClicks = (startDate, endDate, enabled = true) => {
   })
 }
 
-// 2. AI-Generated Plain English Click Summary
-// AI-Generated Plain English Click Summary
 export const useTotalClicksSummary = (startDate, endDate, enabled = true) => {
   return useQuery({
     queryKey: ['url-totalClicks-summary', startDate, endDate],
     queryFn: async () => {
       if (!startDate || !endDate) return ''
-
       const res = await api.get('/api/urls/totalClicks/summary', {
-        params: {
-          startDate, // Format: YYYY-MM-DD
-          endDate,
-        },
+        params: { startDate, endDate },
       })
-
       if (typeof res.data === 'string') return res.data
       return res.data?.summary || ''
     },
@@ -49,7 +42,6 @@ export const useTotalClicksSummary = (startDate, endDate, enabled = true) => {
   })
 }
 
-// 3. User's Managed Links
 export const useMyUrls = (enabled = true) => {
   return useQuery({
     queryKey: ['my-urls'],
@@ -59,10 +51,21 @@ export const useMyUrls = (enabled = true) => {
     },
     enabled,
     staleTime: 1000 * 60 * 2,
+    // Poll briefly while a newly created link awaits async preview scraping
+    refetchInterval: (query) => {
+      const urls = query.state.data
+      if (!Array.isArray(urls)) return false
+      const now = Date.now()
+      const awaitingPreview = urls.some((u) => {
+        if (u.previewTitle || u.previewDescription || !u.createdDate) return false
+        const ageMs = now - new Date(u.createdDate).getTime()
+        return ageMs >= 0 && ageMs < 20_000
+      })
+      return awaitingPreview ? 3000 : false
+    },
   })
 }
 
-// 4. Natural-Language Link Search (LLM-matched)
 export const useSearchUrls = (query, enabled = false) => {
   return useQuery({
     queryKey: ['my-urls-search', query],
@@ -78,20 +81,16 @@ export const useSearchUrls = (query, enabled = false) => {
   })
 }
 
-// 5. Single Link Analytics
 export const useUrlAnalytics = (shortUrl, startDateStr, endDateStr, enabled = true) => {
   return useQuery({
     queryKey: ['url-analytics', shortUrl, startDateStr, endDateStr],
     queryFn: async () => {
       if (!shortUrl) return { timeline: [], raw: [] }
 
-      const startDateTime = `${startDateStr}T00:00:00`
-      const endDateTime = `${endDateStr}T23:59:59`
-
       const res = await api.get(`/api/urls/analytics/${shortUrl}`, {
         params: {
-          startDate: startDateTime,
-          endDate: endDateTime,
+          startDate: `${startDateStr}T00:00:00`,
+          endDate: `${endDateStr}T23:59:59`,
         },
       })
 
@@ -102,10 +101,9 @@ export const useUrlAnalytics = (shortUrl, startDateStr, endDateStr, enabled = tr
         return acc
       }, {})
 
-      const timeline = Object.entries(aggregated).map(([date, clickCount]) => ({
-        date,
-        clickCount,
-      }))
+      const timeline = Object.entries(aggregated)
+        .map(([date, clickCount]) => ({ date, clickCount }))
+        .sort((a, b) => a.date.localeCompare(b.date))
 
       return { timeline, raw: rawEvents }
     },
@@ -114,7 +112,6 @@ export const useUrlAnalytics = (shortUrl, startDateStr, endDateStr, enabled = tr
   })
 }
 
-// Manual Status Toggle (Active / Disabled)
 export const useToggleUrlStatus = () => {
   const queryClient = useQueryClient()
 
@@ -124,17 +121,14 @@ export const useToggleUrlStatus = () => {
       return res.data
     },
     onSuccess: (updatedUrl) => {
-      // Optimistically update the cache without triggering a full refetch
       queryClient.setQueryData(['my-urls'], (oldUrls = []) =>
         oldUrls.map((url) => (url.shortUrl === updatedUrl.shortUrl ? updatedUrl : url))
       )
-      // Also invalidate to sync with server state
       queryClient.invalidateQueries({ queryKey: ['my-urls'] })
     },
   })
 }
 
-// 7. Delete Link
 export const useDeleteUrl = () => {
   const queryClient = useQueryClient()
 

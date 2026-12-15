@@ -1,7 +1,14 @@
-import React, { useState } from 'react'
+// src/components/Login.jsx
+import React, { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { FiLayers, FiArrowRight, FiCheckCircle } from 'react-icons/fi'
+import {
+  FiLayers,
+  FiArrowRight,
+  FiCheckCircle,
+  FiMail,
+  FiRefreshCw,
+} from 'react-icons/fi'
 import toast from 'react-hot-toast'
 import api from '../api/api'
 import TextField from './TextField'
@@ -19,6 +26,12 @@ const Login = () => {
   const [serverError, setServerError] = useState('')
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
 
+  // Unverified account inline verification state
+  const [unverifiedUsername, setUnverifiedUsername] = useState('')
+  const [verifyOtp, setVerifyOtp] = useState('')
+  const [verifyLoading, setVerifyLoading] = useState(false)
+  const [resendCooldown, setResendCooldown] = useState(0)
+
   const { setAuthTokens } = useStoreContext()
   const navigate = useNavigate()
 
@@ -34,6 +47,14 @@ const Login = () => {
     },
     mode: 'onTouched',
   })
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [resendCooldown])
 
   const loginHandler = async (data) => {
     setLoader(true)
@@ -58,6 +79,7 @@ const Login = () => {
         throw new Error('No authentication token returned by server.')
       }
     } catch (err) {
+      const status = err?.response?.status
       const message =
         err?.response?.data?.message ||
         (typeof err?.response?.data === 'string' ? err.response.data : null) ||
@@ -65,15 +87,53 @@ const Login = () => {
 
       setServerError(message)
       toast.error(message)
+
+      if (status === 403 && message.toLowerCase().includes('verify')) {
+        setUnverifiedUsername(payload.username)
+      }
     } finally {
       setLoader(false)
+    }
+  }
+
+  const handleInlineVerify = async (e) => {
+    e.preventDefault()
+    if (!unverifiedUsername || !verifyOtp.trim()) return
+
+    setVerifyLoading(true)
+    try {
+      const { data } = await api.post('/api/auth/public/verify-otp', {
+        username: unverifiedUsername,
+        otp: verifyOtp.trim(),
+      })
+      toast.success(data?.message || 'Email verified! Please sign in now.')
+      setUnverifiedUsername('')
+      setVerifyOtp('')
+      setServerError('')
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Invalid verification code.')
+    } finally {
+      setVerifyLoading(false)
+    }
+  }
+
+  const handleInlineResend = async () => {
+    if (!unverifiedUsername || resendCooldown > 0) return
+    try {
+      const { data } = await api.post('/api/auth/public/resend-otp', {
+        username: unverifiedUsername,
+      })
+      setResendCooldown(60)
+      toast.success(data?.message || 'New verification code sent to your email.')
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not resend code.')
     }
   }
 
   return (
     <>
       <div className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-ink bg-grid-pattern px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
-        <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-[350px] w-[500px] rounded-full bg-accent-blue/15 blur-[120px] sm:h-[450px] sm:w-[700px] sm:blur-[140px]" />
+        <div className="pointer-events-none absolute -top-32 left-1/2 h-[350px] w-[500px] -translate-x-1/2 rounded-full bg-accent-blue/15 blur-[120px] sm:h-[450px] sm:w-[700px] sm:blur-[140px]" />
         <div className="pointer-events-none absolute -bottom-20 -right-20 h-56 w-56 rounded-full bg-accent-cyan/10 blur-[90px] sm:h-72 sm:w-72 sm:blur-[110px]" />
 
         <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-edge-subtle bg-surface-card/90 shadow-2xl backdrop-blur-2xl sm:rounded-3xl lg:max-w-4xl">
@@ -94,7 +154,7 @@ const Login = () => {
                   Welcome back to your link telemetry hub.
                 </h2>
                 <p className="mt-2.5 text-xs leading-relaxed text-slate-400">
-                  Log in to inspect click trends, adjust routing toggles, and generate AI-screened vanity links.
+                  Log in to inspect live Kafka click streams, adjust routing toggles, and generate AI-screened vanity links.
                 </p>
 
                 <div className="mt-6 space-y-3 lg:mt-8">
@@ -133,6 +193,48 @@ const Login = () => {
                 <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
                   {serverError}
                 </div>
+              )}
+
+              {/* Inline OTP Verification Box for Unverified Accounts */}
+              {unverifiedUsername && (
+                <form
+                  onSubmit={handleInlineVerify}
+                  className="mb-5 space-y-3 rounded-xl border border-accent-cyan/30 bg-accent-blue/10 p-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-accent-cyan">
+                      <FiMail size={12} /> Verify @{unverifiedUsername}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={resendCooldown > 0}
+                      onClick={handleInlineResend}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-cyan hover:underline disabled:text-slate-400 disabled:no-underline"
+                    >
+                      <FiRefreshCw size={11} />
+                      <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={verifyOtp}
+                      onChange={(e) => setVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="6-digit OTP"
+                      className="flex-1 rounded-lg border border-edge-subtle bg-ink-950 px-3 py-2 font-mono text-xs tracking-widest text-white placeholder-slate-500 focus:border-accent-cyan focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={verifyLoading || verifyOtp.length < 6}
+                      className="rounded-lg bg-accent-cyan px-3.5 py-2 text-xs font-bold text-ink transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      {verifyLoading ? 'Verifying...' : 'Verify'}
+                    </button>
+                  </div>
+                </form>
               )}
 
               <form onSubmit={handleSubmit(loginHandler)} className="space-y-3.5 sm:space-y-4">
@@ -199,10 +301,7 @@ const Login = () => {
         </div>
       </div>
 
-      <ForgotPasswordModal
-        open={forgotPasswordOpen}
-        setOpen={setForgotPasswordOpen}
-      />
+      <ForgotPasswordModal open={forgotPasswordOpen} setOpen={setForgotPasswordOpen} />
     </>
   )
 }

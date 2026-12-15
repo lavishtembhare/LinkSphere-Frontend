@@ -11,6 +11,7 @@ import {
   FiCalendar,
   FiClock,
   FiTrash2,
+  FiAlertTriangle,
 } from 'react-icons/fi'
 import {
   Chart as ChartJS,
@@ -25,6 +26,7 @@ import {
 import { Line, Bar } from 'react-chartjs-2'
 import toast from 'react-hot-toast'
 import { useUrlAnalytics, useDeleteUrl } from '../../hooks/useQuery'
+import { getFullShortUrl } from '../../utils/url'
 
 ChartJS.register(
   CategoryScale,
@@ -69,14 +71,7 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
   )
 
   const timelineData = analyticsData?.timeline || []
-
-  // Safe fallback to prevent undefined.endsWith() exceptions
-  const subdomain =
-    // import.meta.env.VITE_REACT_SUBDOMAIN 
-    import.meta.env.VITE_BACKEND_URL 
-
-  const baseUrl = subdomain.endsWith('/') ? subdomain.slice(0, -1) : subdomain
-  const fullShortUrl = `${baseUrl}/${item?.shortUrl || ''}`
+  const fullShortUrl = getFullShortUrl(item?.shortUrl || '')
 
   const formattedCreatedDate = item?.createdDate
     ? new Date(item.createdDate).toLocaleDateString('en-US', {
@@ -215,12 +210,18 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
               Telemetry Inspector
             </span>
             <h2 className="mt-0.5 font-display text-lg font-bold text-white sm:text-xl">
-              Link Insights & Analytics
+              Link Insights &amp; Analytics
             </h2>
           </div>
 
           <div className="space-y-3">
-            {/* Velocity Graph */}
+            {item.active === false && item.disabledReason && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <FiAlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-400" />
+                <span>{item.disabledReason}</span>
+              </div>
+            )}
+
             <div className="rounded-xl border border-edge-subtle bg-ink-950/70 p-3 sm:rounded-2xl sm:p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-1 font-mono text-[10px] text-slate-400 sm:text-xs">
@@ -274,9 +275,8 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
               </div>
             </div>
 
-            {/* Metrics */}
             <div className="grid grid-cols-2 gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 rounded-xl border border-accent-blue/20 bg-accent-blue/10 p-2.5 sm:rounded-2xl sm:gap-3 sm:p-3.5">
+              <div className="flex items-center gap-2 rounded-xl border border-accent-blue/20 bg-accent-blue/10 p-2.5 sm:gap-3 sm:rounded-2xl sm:p-3.5">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-blue/20 text-accent-cyan sm:h-9 sm:w-9 sm:rounded-xl">
                   <FiMousePointer size={14} className="sm:text-[16px]" />
                 </div>
@@ -290,7 +290,7 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 rounded-xl border border-edge-subtle bg-ink-950/70 p-2.5 sm:rounded-2xl sm:gap-3 sm:p-3.5">
+              <div className="flex items-center gap-2 rounded-xl border border-edge-subtle bg-ink-950/70 p-2.5 sm:gap-3 sm:rounded-2xl sm:p-3.5">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-card text-slate-400 sm:h-9 sm:w-9 sm:rounded-xl">
                   <FiClock size={14} className="text-accent-blue sm:text-[16px]" />
                 </div>
@@ -298,14 +298,16 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
                   <p className="truncate text-[9px] font-bold uppercase tracking-wider text-slate-400 sm:text-[10px]">
                     Created On
                   </p>
-                  <p className="truncate font-mono text-[11px] font-bold text-slate-200 sm:text-xs" title={formattedCreatedDate}>
+                  <p
+                    className="truncate font-mono text-[11px] font-bold text-slate-200 sm:text-xs"
+                    title={formattedCreatedDate}
+                  >
                     {formattedCreatedDate}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Destination Target */}
             <div className="rounded-xl border border-edge-subtle bg-ink-950/60 p-2.5 sm:rounded-2xl sm:p-3.5">
               <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 sm:text-[10px]">
                 Destination Target
@@ -326,7 +328,6 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
               </div>
             </div>
 
-            {/* Short URL Box */}
             <div className="rounded-xl border border-accent-cyan/30 bg-accent-cyan/5 p-2.5 sm:rounded-2xl sm:p-3.5">
               <span className="text-[9px] font-bold uppercase tracking-wider text-accent-cyan sm:text-[10px]">
                 Short URL Alias
@@ -343,7 +344,7 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
                   className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
                     copied
                       ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
-                      : 'bg-accent-blue text-ink hover:bg-accent-cyan shadow-glow-blue'
+                      : 'bg-accent-blue text-ink shadow-glow-blue hover:bg-accent-cyan'
                   }`}
                 >
                   {copied ? (
@@ -359,7 +360,6 @@ const UrlDetailsPopUp = ({ open, setOpen, item }) => {
               </div>
             </div>
 
-            {/* Delete Modal Action */}
             <div className="flex justify-end pt-1">
               <button
                 type="button"

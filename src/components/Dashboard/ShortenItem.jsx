@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fi'
 import toast from 'react-hot-toast'
 import { useDeleteUrl, useToggleUrlStatus } from '../../hooks/useQuery'
+import { getFullShortUrl } from '../../utils/url'
 import UrlDetailsPopUp from './UrlDetailsPopUp'
 
 const ShortenItem = ({
@@ -34,11 +35,7 @@ const ShortenItem = ({
   const deleteUrlMutation = useDeleteUrl()
   const toggleStatusMutation = useToggleUrlStatus()
 
-  const subdomain =
-    // import.meta.env.VITE_REACT_SUBDOMAIN
-  import.meta.env.VITE_BACKEND_URL 
-  const baseUrl = subdomain.endsWith('/') ? subdomain.slice(0, -1) : subdomain
-  const fullShortUrl = `${baseUrl}/${shortUrl}`
+  const fullShortUrl = getFullShortUrl(shortUrl)
 
   const handleCopy = async () => {
     try {
@@ -81,22 +78,22 @@ const ShortenItem = ({
 
   const formattedDate = createdDate
     ? new Date(createdDate).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    })
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
     : 'Recent'
 
   return (
     <>
       <div
-        className={`group relative flex flex-col justify-between gap-3.5 rounded-xl border p-4 shadow-lg backdrop-blur-xl transition-all duration-300 sm:rounded-2xl sm:p-5 ${!active
-          ? 'border-red-500/30 bg-red-950/10 hover:border-red-500/50'
-          : 'border-edge-subtle bg-surface-card/75 hover:border-accent-blue/40 hover:bg-surface-card'
-          }`}
+        className={`group relative flex flex-col justify-between gap-3.5 rounded-xl border p-4 shadow-lg backdrop-blur-xl transition-all duration-300 sm:rounded-2xl sm:p-5 ${
+          !active
+            ? 'border-red-500/30 bg-red-950/10 hover:border-red-500/50'
+            : 'border-edge-subtle bg-surface-card/75 hover:border-accent-blue/40 hover:bg-surface-card'
+        }`}
       >
         <div className="min-w-0 flex-1 space-y-2">
-          {/* Top Row: Short URL + Status Badge + Date */}
           <div className="flex flex-wrap items-center gap-2">
             <a
               href={fullShortUrl}
@@ -109,12 +106,12 @@ const ShortenItem = ({
               <FiExternalLink className="opacity-0 transition-opacity group-hover:opacity-100" size={11} />
             </a>
 
-            {/* Active / Inactive Status Indicator */}
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${active
-                ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                : 'border border-red-500/30 bg-red-500/10 text-red-400'
-                }`}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
+                active
+                  ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                  : 'border border-red-500/30 bg-red-500/10 text-red-400'
+              }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-400' : 'bg-red-400'}`} />
               {active ? 'Active' : 'Disabled'}
@@ -126,7 +123,6 @@ const ShortenItem = ({
             </div>
           </div>
 
-          {/* AI / Scraped Link Preview Title & Description */}
           {(previewTitle || previewDescription) && (
             <div className="rounded-lg border border-edge-subtle/70 bg-ink-950/50 p-2.5 sm:p-3">
               {previewTitle && (
@@ -143,12 +139,11 @@ const ShortenItem = ({
             </div>
           )}
 
-          {/* DDoS Burst Auto-Disable Reason Banner */}
           {!active && disabledReason && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
               <FiAlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-400" />
               <div className="min-w-0">
-                <span className="font-semibold uppercase tracking-wider text-[10px] text-amber-400">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">
                   Security Circuit Tripped:
                 </span>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-amber-200">{disabledReason}</p>
@@ -156,7 +151,6 @@ const ShortenItem = ({
             </div>
           )}
 
-          {/* Destination URL */}
           <div className="flex items-center gap-1.5 text-[11px] text-slate-400 sm:text-xs">
             <span className="shrink-0 font-medium text-slate-500">Target:</span>
             <a
@@ -171,43 +165,43 @@ const ShortenItem = ({
           </div>
         </div>
 
-        {/* Action Controls */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-edge-subtle/50 pt-2.5 sm:justify-end sm:border-0 sm:pt-0">
           <div className="flex items-center gap-1 rounded-lg border border-accent-blue/20 bg-accent-blue/10 px-2.5 py-1 font-mono text-[11px] font-bold text-accent-cyan sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs">
             <FiMousePointer size={12} />
-            <span>{clickCount} {clickCount === 1 ? 'click' : 'clicks'}</span>
+            <span>
+              {clickCount} {clickCount === 1 ? 'click' : 'clicks'}
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Status Toggle Button */}
             <button
               type="button"
               onClick={handleToggleStatus}
               title={active ? 'Disable link routing' : 'Re-enable link routing'}
               disabled={toggleStatusMutation.isPending}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${active
-                ? 'border border-edge-subtle bg-ink-950 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
-                : 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-                }`}
+              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
+                active
+                  ? 'border border-edge-subtle bg-ink-950 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                  : 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
+              }`}
             >
               <FiPower size={12} />
               <span>{active ? 'Disable' : 'Enable'}</span>
             </button>
 
-            {/* Copy Button */}
             <button
               type="button"
               onClick={handleCopy}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${copied
-                ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
-                : 'border border-edge-subtle bg-ink-950 text-slate-300 hover:border-accent-blue/40 hover:bg-surface-hover hover:text-white'
-                }`}
+              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
+                copied
+                  ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+                  : 'border border-edge-subtle bg-ink-950 text-slate-300 hover:border-accent-blue/40 hover:bg-surface-hover hover:text-white'
+              }`}
             >
               {copied ? <FiCheck size={12} className="text-emerald-400" /> : <FiCopy size={12} />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
 
-            {/* Details Modal */}
             <button
               type="button"
               onClick={() => setDetailsOpen(true)}
@@ -217,7 +211,6 @@ const ShortenItem = ({
               <span>Details</span>
             </button>
 
-            {/* Delete Button */}
             <button
               type="button"
               disabled={isDeleting}
@@ -238,7 +231,7 @@ const ShortenItem = ({
       <UrlDetailsPopUp
         open={detailsOpen}
         setOpen={setDetailsOpen}
-        item={{ id, originalUrl, shortUrl, clickCount, createdDate }}
+        item={{ id, originalUrl, shortUrl, clickCount, createdDate, active, disabledReason }}
       />
     </>
   )
