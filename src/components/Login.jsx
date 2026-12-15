@@ -27,7 +27,7 @@ const Login = () => {
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
 
   // Unverified account inline verification state
-  const [unverifiedUsername, setUnverifiedUsername] = useState('')
+  const [unverifiedIdentifier, setUnverifiedIdentifier] = useState('')
   const [verifyOtp, setVerifyOtp] = useState('')
   const [verifyLoading, setVerifyLoading] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
@@ -72,6 +72,7 @@ const Login = () => {
 
       if (accessToken) {
         setAuthTokens({ token: accessToken, refreshToken })
+        setUnverifiedIdentifier('')
         toast.success('Welcome back!')
         reset()
         navigate('/dashboard')
@@ -83,13 +84,13 @@ const Login = () => {
       const message =
         err?.response?.data?.message ||
         (typeof err?.response?.data === 'string' ? err.response.data : null) ||
-        'Invalid username or password.'
+        'Invalid username/email or password.'
 
       setServerError(message)
       toast.error(message)
 
       if (status === 403 && message.toLowerCase().includes('verify')) {
-        setUnverifiedUsername(payload.username)
+        setUnverifiedIdentifier(payload.username)
       }
     } finally {
       setLoader(false)
@@ -98,16 +99,16 @@ const Login = () => {
 
   const handleInlineVerify = async (e) => {
     e.preventDefault()
-    if (!unverifiedUsername || !verifyOtp.trim()) return
+    if (!unverifiedIdentifier || !verifyOtp.trim()) return
 
     setVerifyLoading(true)
     try {
       const { data } = await api.post('/api/auth/public/verify-otp', {
-        username: unverifiedUsername,
+        username: unverifiedIdentifier,
         otp: verifyOtp.trim(),
       })
       toast.success(data?.message || 'Email verified! Please sign in now.')
-      setUnverifiedUsername('')
+      setUnverifiedIdentifier('')
       setVerifyOtp('')
       setServerError('')
     } catch (err) {
@@ -118,10 +119,10 @@ const Login = () => {
   }
 
   const handleInlineResend = async () => {
-    if (!unverifiedUsername || resendCooldown > 0) return
+    if (!unverifiedIdentifier || resendCooldown > 0) return
     try {
       const { data } = await api.post('/api/auth/public/resend-otp', {
-        username: unverifiedUsername,
+        username: unverifiedIdentifier,
       })
       setResendCooldown(60)
       toast.success(data?.message || 'New verification code sent to your email.')
@@ -196,14 +197,17 @@ const Login = () => {
               )}
 
               {/* Inline OTP Verification Box for Unverified Accounts */}
-              {unverifiedUsername && (
+              {unverifiedIdentifier && (
                 <form
                   onSubmit={handleInlineVerify}
                   className="mb-5 space-y-3 rounded-xl border border-accent-cyan/30 bg-accent-blue/10 p-3.5"
                 >
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-accent-cyan">
-                      <FiMail size={12} /> Verify @{unverifiedUsername}
+                      <FiMail size={12} /> Verify{' '}
+                      {unverifiedIdentifier.includes('@')
+                        ? unverifiedIdentifier
+                        : `@${unverifiedIdentifier}`}
                     </span>
                     <button
                       type="button"
@@ -239,12 +243,13 @@ const Login = () => {
 
               <form onSubmit={handleSubmit(loginHandler)} className="space-y-3.5 sm:space-y-4">
                 <TextField
-                  label="Username"
+                  label="Username or Email"
                   id="username"
                   type="text"
+                  autoComplete="username"
                   required
-                  message="Username is required"
-                  placeholder="Enter your username"
+                  message="Username or email is required"
+                  placeholder="Enter your username or email"
                   register={register}
                   errors={errors}
                 />
@@ -269,6 +274,7 @@ const Login = () => {
                   <TextField
                     id="password"
                     type="password"
+                    autoComplete="current-password"
                     required
                     message="Password is required"
                     placeholder="Enter your password"
